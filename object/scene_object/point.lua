@@ -2,6 +2,9 @@
 
 --点
 ---@class Point
+---@field private x number
+---@field private y number
+---@field private z number
 ---@field handle Point.HandleType
 ---@field res_id? integer
 ---@overload fun(py_point: Point.HandleType): self
@@ -11,11 +14,9 @@ local M = Class 'Point'
 M.type = 'point'
 
 function M:__tostring()
-    return string.format('{Point|%.3f,%.3f,%.3f}'
+    return string.format('{P|%.1f,%.1f}'
         , self:get_x()
-        , self:get_y()
-        , self:get_z()
-    )
+        , self:get_y())
 end
 
 ---@param py_point Point.HandleType
@@ -148,7 +149,7 @@ function M.get_point_offset_vector(point, direction, offset)
 end
 
 ---路径中的点
----@param path table 目标路径
+---@param path Road 目标路径
 ---@param index integer 索引
 ---@return Point
 function M.get_point_in_path(path,index)

@@ -4,6 +4,7 @@
 ---@field _localPlayer Player 本地玩家
 ---@field _localPlayerId integer 本地玩家ID
 ---@field _name string 界面名称
+---@field block?                boolean                   是否启用背景遮罩（默认开启，M.block = false 可关闭）
 ---@field _isAttached boolean 是否已完成 attach
 ---@field _eventHandlers table<string, function[]> 面板内部事件监听器
 ---@field _eventBusUnsubscribes function[] 全局事件总线的取消订阅函数列表
@@ -50,7 +51,7 @@ function M:findAllUnderscoreControls(parent)
     local children = parent:get_childs()
     for _, child in pairs(children) do
         local controlName = child:get_name()
-        if y3.util.stringStartWith(controlName, "_") then
+        if y3.util.stringStartWith(controlName, '_') then
             self._controls[controlName] = child
         end
         -- 递归查找子控件的子控件
@@ -64,7 +65,7 @@ end
 function M:getControl(name)
     local control = self._controls[name]
     if control == nil then
-        log.warn("Error: Failed to get control for " .. name)
+        log.warn('Error: Failed to get control for ' .. name)
         return nil
     end
     return control
@@ -151,11 +152,11 @@ function M:attach(ui)
     self._gcHost = self._gcHost or New "GCHost" ()
 
     -- 支持传入 UUID 字符串
-    if type(ui) == "string" then
+    if type(ui) == 'string' then
         local localPlayer = self:getLocalPlayer()
         ui = y3.ui.get_by_handle(localPlayer, ui)
         if not ui then
-            log.error("[BasePanel] attach: 无法通过 UUID 获取 UI")
+            log.error('[BasePanel] attach: 无法通过 UUID 获取 UI')
             return
         end
     end
@@ -194,12 +195,40 @@ end
 ---@param ... any 传递给 on_refresh 的参数
 function M:open(...)
     if not self._panelObj then
-        log.warn("[BasePanel] open: panelObj is nil")
+        log.warn('[BasePanel] open: panelObj is nil')
         return
     end
 
     self._panelObj:set_visible(true)
 
+    -- 背景遮罩默认开启：阻断点击穿透到场景
+    -- 子类可用 M.block = false 关闭
+    -- ? UI编辑器不设置拦截照样会阻断穿透，因为没有接口获取UI是否设置了拦截
+    if self.block ~= false then
+        if self._block_triggers then
+            for i = 1, #self._block_triggers do
+                self._block_triggers[i]:enable()
+            end
+        else
+            -- ! 约定
+            local root = self._panelObj:get_child('root')
+            if root then
+                local bind = y3.ui.property
+                self._block_triggers = {}
+                -- 添加一个空的右键点击事件来阻止鼠标穿透
+                self._block_triggers[#self._block_triggers + 1] = root:add_fast_event('鼠标-右击', function(trg, data)
+                end)
+                self._block_triggers[#self._block_triggers + 1] = root:add_fast_event('鼠标-移出', function(trg, data)
+                    bind.is_mouse_in_panel = false
+                    self.__mouse_over = false
+                end)
+                self._block_triggers[#self._block_triggers + 1] = root:add_fast_event('鼠标-移入', function(trg, data)
+                    bind.is_mouse_in_panel = true
+                    self.__mouse_over = true
+                end)
+            end
+        end
+    end
     -- 调用子类 on_refresh
     self:on_refresh(...)
 end
@@ -208,6 +237,19 @@ end
 function M:close()
     if not self._panelObj then
         return
+    end
+
+    if self._block_triggers then
+        for i = 1, #self._block_triggers do
+            self._block_triggers[i]:disable()
+        end
+    end
+
+    local bind = y3.ui.property
+
+    if self.__mouse_over and bind.is_mouse_in_panel then
+        self.__mouse_over = false
+        bind.is_mouse_in_panel = false
     end
 
     self._panelObj:set_visible(false)
@@ -264,7 +306,7 @@ end
 function M:createLocalUI(childPath)
     local child = self._panelObj:get_child(childPath)
     if not child then
-        log.warn("Error: Failed to get child for LocalUI: " .. childPath)
+        log.warn('Error: Failed to get child for LocalUI: ' .. childPath)
         return nil
     end
     local logic = y3.local_ui.create(child)
@@ -288,11 +330,11 @@ end
 ---@param callback function 点击回调
 function M:bindClick(control, callback)
     if not control then
-        log.warn("[BasePanel] bindClick: control is nil")
+        log.warn('[BasePanel] bindClick: control is nil')
         return
     end
 
-    local trigger = control:add_fast_event("左键-点击", function(trg, data)
+    local trigger = control:add_fast_event('左键-点击', function(trg, data)
         if callback then
             callback()
         end
@@ -310,7 +352,7 @@ function M:bindPress(control, callback)
     if not control then return end
 
     ---@diagnostic disable-next-line: param-type-mismatch
-    local trigger = control:add_fast_event("左键-按下", function(trg, data)
+    local trigger = control:add_fast_event('左键-按下', function(trg, data)
         if callback then
             callback()
         end
@@ -328,7 +370,7 @@ function M:bindRelease(control, callback)
     if not control then return end
 
     ---@diagnostic disable-next-line: param-type-mismatch
-    local trigger = control:add_fast_event("左键-抬起", function(trg, data)
+    local trigger = control:add_fast_event('左键-抬起', function(trg, data)
         if callback then
             callback()
         end
@@ -346,7 +388,7 @@ end
 ---创建循环定时器
 ---@param interval number 间隔秒数
 ---@param callback function 回调函数
----@return table 定时器对象（可调用 :remove() 停止）
+---@return ClientTimer 定时器对象（可调用 :remove() 停止）
 function M:loop(interval, callback)
     local timer = y3.ctimer.loop(interval, function(t, count, localPlayer)
         if callback then
@@ -364,7 +406,7 @@ end
 ---创建延时定时器
 ---@param delay number 延迟秒数
 ---@param callback function 回调函数
----@return table 定时器对象
+---@return ClientTimer 定时器对象
 function M:wait(delay, callback)
     local timer = y3.ctimer.wait(delay, function(t, count, localPlayer)
         if callback then
@@ -383,7 +425,7 @@ end
 ---@param interval number 间隔秒数
 ---@param count integer 执行次数
 ---@param callback function 回调函数
----@return table 定时器对象
+---@return ClientTimer 定时器对象
 function M:loopCount(interval, count, callback)
     local timer = y3.ctimer.loop_count(interval, count, function(t, c, localPlayer)
         if callback then

@@ -46,6 +46,7 @@ M._errorHandler = error
 ---@field package __name string
 ---@field public  __getter table
 ---@field public  __setter table
+---@field public __inited__ boolean
 ---@field package __getterKeys? any[]
 ---@field package __preset__?  table<any, true>
 ---@field package __keyMap?    table<any, integer>
@@ -355,6 +356,7 @@ function M.declare(name, super, superInit)
 
     function class:__call(...)
         config:runInit(self, ...)
+        rawset(self, '__inited__', true)
         return self
     end
 
@@ -396,7 +398,7 @@ end
 ---@generic T: string
 ---@param name `T`
 ---@param tbl? table
----@return T | fun(...):T
+---@return T
 function M.new(name, tbl)
     local class = M._classes[name]
     if not class then
@@ -489,7 +491,7 @@ end
 ---@generic Extends: string
 ---@param name `Class` | table
 ---@param extendsName `Extends`
----@param init? fun(self: Class, super: Extends, ...)
+---@param init? fun(self: Class, super: fun(...), ...)
 function M.extends(name, extendsName, init)
     local config = M.getConfig(name)
     config:extends(extendsName, init)

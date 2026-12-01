@@ -1,4 +1,4 @@
-﻿---@class LobbyMessageHandler
+---@class LobbyMessageHandler
 local message_handler = Class("LobbyMessageHandler")
 
 local const = require "y3.game.lobby.network.protocol"

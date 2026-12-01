@@ -73,7 +73,28 @@ end
 ---配置不响应 ESC 关闭的界面
 ---@param names string[] 界面名列表
 function API.set_no_esc(names)
-    UIConst.NoEsc = names
+    -- UIManager 加载时捕获了 UIConst.NoEsc 的引用，必须就地修改，替换引用会使名单失效
+    local no_esc = UIConst.NoEsc or {}
+    for k in pairs(no_esc) do
+        no_esc[k] = nil
+    end
+    for _, name in ipairs(names) do
+        no_esc[#no_esc + 1] = name
+    end
+    UIConst.NoEsc = no_esc
+end
+
+--- 配置打开时镜头避让的界面
+---@param names string[] 界面名列表
+function API.set_camera_avoid(names)
+    local avoid = UIConst.CameraAvoid or {}
+    for k in pairs(avoid) do
+        avoid[k] = nil
+    end
+    for _, name in ipairs(names) do
+        avoid[name] = true
+    end
+    UIConst.CameraAvoid = avoid
 end
 
 ----------------------------
@@ -81,7 +102,9 @@ end
 ----------------------------
 
 ---打开界面
----@param name string 界面名
+---参数联合 string：字面量绑定面板名取精确类型，泛型变量/动态 string 亦可透传
+---@generic T: string
+---@param name `T`|string 界面名
 ---@param ... any 传递给 on_refresh 的参数
 function API.open(name, ...)
     share.uiMgr:openUI(name, ...)
@@ -93,6 +116,15 @@ function API.close(name)
     share.uiMgr:closeUI(name)
 end
 
+---开关界面
+---@param name string 界面名
+function API.switch(name)
+    if share.uiMgr:isUIOpen(name) then
+        share.uiMgr:closeUI(name)
+    else
+        share.uiMgr:openUI(name)
+    end
+end
 ---关闭栈顶弹窗（ESC 响应）
 function API.close_top()
     share.uiMgr:closeTopUI()
@@ -118,8 +150,10 @@ function API.has_popup()
 end
 
 ---获取界面控制器（BasePanel 实例）
----@param name string 界面名
----@return BasePanel|nil
+---参数联合 string：字面量绑定面板名取精确类型，泛型变量/动态 string 亦可透传
+---@generic T: string
+---@param name `T`|string 界面名
+---@return T|nil
 function API.get_ctrl(name)
     return share.uiMgr:getUICtrl(name)
 end
@@ -134,6 +168,12 @@ end
 ----------------------------
 -- Tips 控制
 ----------------------------
+
+--- 获取当前显示的 Tips 名称
+---@return string?
+function API.get_tips()
+    return share.uiMgr._currentTips
+end
 
 ---显示 Tips
 ---@param name string Tips 名称
@@ -204,7 +244,7 @@ end
 ---@param key string 锁定标识
 ---@return boolean
 function API.is_locked(key)
-    return share.uiMgr:islock(key)
+    return share.uiMgr:isLock(key)
 end
 
 return API
